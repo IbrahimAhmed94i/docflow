@@ -1,0 +1,192 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  EMPLOYEE
+  REVIEWER
+  MANAGER
+  ADMIN
+}
+
+// Allowed transitions (enforced in code, tested one by one):
+// DRAFT -> IN_REVIEW -> APPROVED | REJECTED, and REJECTED -> DRAFT (new version)
+enum DocumentStatus {
+  DRAFT
+  IN_REVIEW
+  APPROVED
+  REJECTED
+}
+
+enum ApprovalDecision {
+  APPROVED
+  REJECTED
+}
+
+enum DeliveryStatus {
+  PENDING
+  SUCCESS
+  FAILED
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  role         Role     @default(EMPLOYEE)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  refreshTokens RefreshToken[]
+  documents     Document[]
+  versions      DocumentVersion[]
+  approvals     Approval[]
+  auditLogs     AuditLog[]
+  webhooks      Webhook[]
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid())
+  tokenHash String    @unique
+  userId    String
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model WorkflowTemplate {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
+
+  steps     WorkflowStep[]
+  documents Document[]
+}
+
+// One approval stage, e.g. order 1 = REVIEWER, order 2 = MANAGER
+model WorkflowStep {
+  id           String @id @default(uuid())
+  templateId   String
+  order        Int
+  name         String
+  requiredRole Role
+
+  template  WorkflowTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  approvals Approval[]
+
+  @@unique([templateId, order])
+}
+
+model Document {
+  id          String         @id @default(uuid())
+  title       String
+  description String?
+  status      DocumentStatus @default(DRAFT)
+  ownerId     String
+  templateId  String?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  owner     User              @relation(fields: [ownerId], references: [id])
+  template  WorkflowTemplate? @relation(fields: [templateId], references: [id])
+  versions  DocumentVersion[]
+  approvals Approval[]
+
+  @@index([ownerId])
+  @@index([status])
+}
+
+model DocumentVersion {
+  id            String   @id @default(uuid())
+  documentId    String
+  versionNumber Int
+  fileName      String
+  mimeType      String
+  sizeBytes     Int
+  sha256        String
+  storagePath   String
+  uploadedById  String
+  createdAt     DateTime @default(now())
+
+  document   Document   @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  uploadedBy User       @relation(fields: [uploadedById], references: [id])
+  approvals  Approval[]
+
+  @@unique([documentId, versionNumber])
+}
+
+// One decision per step per version. A rejected document gets a new
+// version, and that version starts with a clean set of approvals.
+model Approval {
+  id         String           @id @default(uuid())
+  documentId String
+  versionId  String
+  stepId     String
+  approverId String
+  decision   ApprovalDecision
+  comment    String?
+  decidedAt  DateTime         @default(now())
+
+  document Document        @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  version  DocumentVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  step     WorkflowStep    @relation(fields: [stepId], references: [id])
+  approver User            @relation(fields: [approverId], references: [id])
+
+  @@unique([versionId, stepId])
+  @@index([documentId])
+}
+
+// Append-only. A database trigger blocks UPDATE and DELETE (added in a migration).
+model AuditLog {
+  id         String   @id @default(uuid())
+  actorId    String?
+  action     String
+  entityType String
+  entityId   String
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
+
+model Webhook {
+  id          String   @id @default(uuid())
+  url         String
+  secret      String
+  events      String[]
+  active      Boolean  @default(true)
+  createdById String
+  createdAt   DateTime @default(now())
+
+  createdBy  User              @relation(fields: [createdById], references: [id])
+  deliveries WebhookDelivery[]
+}
+
+model WebhookDelivery {
+  id           String         @id @default(uuid())
+  webhookId    String
+  event        String
+  payload      Json
+  status       DeliveryStatus @default(PENDING)
+  responseCode Int?
+  attempts     Int            @default(0)
+  createdAt    DateTime       @default(now())
+  deliveredAt  DateTime?
+
+  webhook Webhook @relation(fields: [webhookId], references: [id], onDelete: Cascade)
+
+  @@index([webhookId])
+}
