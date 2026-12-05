@@ -4,32 +4,59 @@ import {
   Get,
   HttpCode,
   Post,
-  Req,
-  UseGuards,
+  UnauthorizedException,
 } from '@nestjs/common';
-import { AuthService } from './auth.service.js';
-import { LoginDto } from './dto/login.dto.js';
-import { RegisterDto } from './dto/register.dto.js';
-import { JwtAuthGuard, type AuthUser } from './jwt-auth.guard.js';
+import { CurrentUser, Public, TokenService } from '@nestjs/authentication';
+import { CredentialsService } from './credentials.service.js';
+import {
+  loginSchema,
+  refreshSchema,
+  registerSchema,
+  type LoginBody,
+  type RefreshBody,
+  type RegisterBody,
+} from './auth.schemas.js';
+import type { AuthUser } from './auth.types.js';
 
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly auth: AuthService) {}
+  constructor(
+    private readonly credentials: CredentialsService,
+    private readonly tokens: TokenService,
+  ) {}
 
+  @Public()
   @Post('register')
-  register(@Body() dto: RegisterDto) {
-    return this.auth.register(dto);
+  register(@Body({ schema: registerSchema }) body: RegisterBody) {
+    return this.credentials.register(body.email, body.name, body.password);
   }
 
+  @Public()
   @Post('login')
   @HttpCode(200)
-  login(@Body() dto: LoginDto) {
-    return this.auth.login(dto);
+  async login(@Body({ schema: loginSchema }) body: LoginBody) {
+    const user = await this.credentials.verify(body.email, body.password);
+    // Same answer for a wrong password and an unknown email.
+    if (!user) throw new UnauthorizedException('Invalid email or password');
+    return this.tokens.issue(user.id, { method: 'password' });
+  }
+
+  @Public()
+  @Post('refresh')
+  @HttpCode(200)
+  refresh(@Body({ schema: refreshSchema }) body: RefreshBody) {
+    return this.tokens.refresh(body.refreshToken);
+  }
+
+  @Public()
+  @Post('logout')
+  @HttpCode(204)
+  async logout(@Body({ schema: refreshSchema }) body: RefreshBody) {
+    await this.tokens.revoke(body.refreshToken);
   }
 
   @Get('me')
-  @UseGuards(JwtAuthGuard)
-  me(@Req() req: { user: AuthUser }) {
-    return req.user;
+  me(@CurrentUser() user: AuthUser) {
+    return user;
   }
 }
