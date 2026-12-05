@@ -1,3 +1,4 @@
+import { Can } from '@nestjs/authorization';
 import {
   Body,
   Controller,
@@ -55,6 +56,7 @@ export class AuthController {
     await this.tokens.revoke(body.refreshToken);
   }
 
+  @Can.Anyone()
   @Get('me')
   me(@CurrentUser() user: AuthUser) {
     return user;

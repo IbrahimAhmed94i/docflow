@@ -1,5 +1,6 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
+import type { Role } from '@prisma/client';
 import type { AuthUser } from '../auth/auth.types.js';
 
 const userSelect = { id: true, email: true, name: true, role: true } as const;
@@ -7,6 +8,28 @@ const userSelect = { id: true, email: true, name: true, role: true } as const;
 @Injectable()
 export class UsersRepository {
   constructor(private readonly prisma: PrismaService) {}
+
+  list(): Promise<AuthUser[]> {
+    return this.prisma.user.findMany({
+      select: userSelect,
+      orderBy: { createdAt: 'asc' },
+    });
+  }
+
+  async updateRole(id: string, role: Role): Promise<AuthUser> {
+    try {
+      return await this.prisma.user.update({
+        where: { id },
+        data: { role },
+        select: userSelect,
+      });
+    } catch (error) {
+      if ((error as { code?: string }).code === 'P2025') {
+        throw new NotFoundException('User not found');
+      }
+      throw error;
+    }
+  }
 
   findById(id: string): Promise<AuthUser | null> {
     return this.prisma.user.findUnique({ where: { id }, select: userSelect });
