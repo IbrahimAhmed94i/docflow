@@ -1,5 +1,6 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { AuditService } from '../audit/audit.service.js';
 import type { CreateDocumentBody } from './documents.schemas.js';
 
 export interface NewVersion {
@@ -15,11 +16,23 @@ export interface NewVersion {
 
 @Injectable()
 export class DocumentsRepository {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
 
   create(ownerId: string, body: CreateDocumentBody) {
-    return this.prisma.document.create({
-      data: { ownerId, title: body.title, description: body.description },
+    return this.prisma.$transaction(async (tx) => {
+      const document = await tx.document.create({
+        data: { ownerId, title: body.title, description: body.description },
+      });
+      await this.audit.record(tx, {
+        actorId: ownerId,
+        action: 'document.created',
+        entityType: 'Document',
+        entityId: document.id,
+      });
+      return document;
     });
   }
 
@@ -53,7 +66,15 @@ export class DocumentsRepository {
       if (count === 0) {
         throw new ConflictException('This document can no longer get a new version');
       }
-      return tx.documentVersion.create({ data });
+      const version = await tx.documentVersion.create({ data });
+      await this.audit.record(tx, {
+        actorId: data.uploadedById,
+        action: 'document.version_uploaded',
+        entityType: 'Document',
+        entityId: data.documentId,
+        metadata: { versionNumber: data.versionNumber, sha256: data.sha256 },
+      });
+      return version;
     });
   }
 

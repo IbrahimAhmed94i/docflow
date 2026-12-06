@@ -3,6 +3,7 @@ import { AuthorizationModule } from '@nestjs/authorization';
 import { LocalDisk, StorageModule } from '@nestjs/storage';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
+import { AuditModule } from './audit/audit.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { ApprovalsModule } from './approvals/approvals.module.js';
 import { DocumentsModule } from './documents/documents.module.js';
@@ -12,6 +13,7 @@ import { WorkflowsModule } from './workflows/workflows.module.js';
 
 @Module({
   imports: [
+    AuditModule,
     PrismaModule,
     // One private disk for document files. Nothing here is public: files are
     // only served through our own endpoint, after the access check.
