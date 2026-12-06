@@ -4,6 +4,7 @@ import { LocalDisk, StorageModule } from '@nestjs/storage';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { AuthModule } from './auth/auth.module.js';
+import { ApprovalsModule } from './approvals/approvals.module.js';
 import { DocumentsModule } from './documents/documents.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { UsersModule } from './users/users.module.js';
@@ -24,6 +25,7 @@ import { WorkflowsModule } from './workflows/workflows.module.js';
     UsersModule,
     DocumentsModule,
     WorkflowsModule,
+    ApprovalsModule,
     AuthorizationModule.forRoot(),
   ],
   controllers: [AppController],
