@@ -1,5 +1,6 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { AuditService } from '../audit/audit.service.js';
 import type { Role } from '@prisma/client';
 import type { AuthUser } from '../auth/auth.types.js';
 
@@ -7,7 +8,10 @@ const userSelect = { id: true, email: true, name: true, role: true } as const;
 
 @Injectable()
 export class UsersRepository {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
 
   list(): Promise<AuthUser[]> {
     return this.prisma.user.findMany({
@@ -16,12 +20,30 @@ export class UsersRepository {
     });
   }
 
-  async updateRole(id: string, role: Role): Promise<AuthUser> {
+  async updateRole(
+    id: string,
+    role: Role,
+    actorId: string,
+  ): Promise<AuthUser> {
     try {
-      return await this.prisma.user.update({
-        where: { id },
-        data: { role },
-        select: userSelect,
+      return await this.prisma.$transaction(async (tx) => {
+        const before = await tx.user.findUnique({
+          where: { id },
+          select: { role: true },
+        });
+        const user = await tx.user.update({
+          where: { id },
+          data: { role },
+          select: userSelect,
+        });
+        await this.audit.record(tx, {
+          actorId,
+          action: 'user.role_changed',
+          entityType: 'User',
+          entityId: id,
+          metadata: { from: before?.role ?? null, to: role },
+        });
+        return user;
       });
     } catch (error) {
       if ((error as { code?: string }).code === 'P2025') {
