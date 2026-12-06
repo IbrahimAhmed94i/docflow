@@ -56,8 +56,10 @@ export class DocumentsService {
       if (doc.ownerId !== user.id) {
         throw new ForbiddenException('Only the owner can upload versions');
       }
-      if (doc.status !== 'DRAFT') {
-        throw new ConflictException('Only a draft can get a new version');
+      // A draft takes a new version. So does a rejected document: the new
+      // version sends it back to draft. In review or approved, the file is locked.
+      if (doc.status !== 'DRAFT' && doc.status !== 'REJECTED') {
+        throw new ConflictException('This document can no longer get a new version');
       }
 
       const sha256 = await this.hashFile(file.key);

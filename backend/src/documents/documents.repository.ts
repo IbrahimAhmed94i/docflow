@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { CreateDocumentBody } from './documents.schemas.js';
 
@@ -43,8 +43,18 @@ export class DocumentsRepository {
     return last?.versionNumber ?? 0;
   }
 
+  // One transaction: the status check, the move back to draft and the new version.
   createVersion(data: NewVersion) {
-    return this.prisma.documentVersion.create({ data });
+    return this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.document.updateMany({
+        where: { id: data.documentId, status: { in: ['DRAFT', 'REJECTED'] } },
+        data: { status: 'DRAFT' },
+      });
+      if (count === 0) {
+        throw new ConflictException('This document can no longer get a new version');
+      }
+      return tx.documentVersion.create({ data });
+    });
   }
 
   listVersions(documentId: string) {
