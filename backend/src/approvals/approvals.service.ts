@@ -28,7 +28,7 @@ export class ApprovalsService {
     if (!version) {
       throw new ConflictException('Upload a file before submitting');
     }
-    await this.approvals.submit(documentId, templateId);
+    await this.approvals.submit(documentId, templateId, user.id);
     return this.approvals.findDocument(documentId);
   }
 

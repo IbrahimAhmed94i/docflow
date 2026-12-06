@@ -1,6 +1,7 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import type { ApprovalDecision, DocumentStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { AuditService } from '../audit/audit.service.js';
 
 const withSteps = {
   template: { include: { steps: { orderBy: { order: 'asc' } } } },
@@ -8,7 +9,10 @@ const withSteps = {
 
 @Injectable()
 export class ApprovalsRepository {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
 
   findDocument(id: string) {
     return this.prisma.document.findUnique({
@@ -51,12 +55,25 @@ export class ApprovalsRepository {
 
   // Moves a draft into review. The status is part of the WHERE clause, so two
   // simultaneous submissions cannot both succeed.
-  async submit(documentId: string, templateId: string): Promise<void> {
-    const { count } = await this.prisma.document.updateMany({
-      where: { id: documentId, status: 'DRAFT' },
-      data: { status: 'IN_REVIEW', templateId },
+  async submit(
+    documentId: string,
+    templateId: string,
+    actorId: string,
+  ): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.document.updateMany({
+        where: { id: documentId, status: 'DRAFT' },
+        data: { status: 'IN_REVIEW', templateId },
+      });
+      if (count === 0) throw new ConflictException('Document is not a draft');
+      await this.audit.record(tx, {
+        actorId,
+        action: 'document.submitted',
+        entityType: 'Document',
+        entityId: documentId,
+        metadata: { templateId },
+      });
     });
-    if (count === 0) throw new ConflictException('Document is not a draft');
   }
 
   // Saves a decision and the new document status in ONE transaction:
@@ -90,6 +107,18 @@ export class ApprovalsRepository {
         if (count === 0) {
           throw new ConflictException('Document is not in review');
         }
+        await this.audit.record(tx, {
+          actorId: input.approverId,
+          action: 'approval.decided',
+          entityType: 'Document',
+          entityId: input.documentId,
+          metadata: {
+            decision: input.decision,
+            stepId: input.stepId,
+            versionId: input.versionId,
+            newStatus: input.newStatus,
+          },
+        });
         return approval;
       });
     } catch (error) {
