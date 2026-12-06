@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AuthorizationModule } from '@nestjs/authorization';
+import { LocalDisk, StorageModule } from '@nestjs/storage';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { AuthModule } from './auth/auth.module.js';
@@ -10,6 +11,14 @@ import { UsersModule } from './users/users.module.js';
 @Module({
   imports: [
     PrismaModule,
+    // One private disk for document files. Nothing here is public: files are
+    // only served through our own endpoint, after the access check.
+    StorageModule.forRoot({
+      default: 'files',
+      disks: {
+        files: new LocalDisk({ root: process.env.STORAGE_ROOT ?? 'storage' }),
+      },
+    }),
     AuthModule, // authentication first: its guard sets the user that authorization reads
     UsersModule,
     DocumentsModule,

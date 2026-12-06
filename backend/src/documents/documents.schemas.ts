@@ -7,3 +7,5 @@ export const createDocumentSchema = z.object({
   description: z.string().trim().max(2000).optional(),
 });
 export type CreateDocumentBody = z.infer<typeof createDocumentSchema>;
+
+export const versionNumberSchema = z.coerce.number().int().min(1);
