@@ -37,6 +37,6 @@ export class UsersController {
     if (id === actorId) {
       throw new ForbiddenException('You cannot change your own role');
     }
-    return this.users.updateRole(id, body.role);
+    return this.users.updateRole(id, body.role, actorId);
   }
 }
