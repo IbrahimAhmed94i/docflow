@@ -109,3 +109,39 @@ describe('ApprovalsService.decide: forbidden cases', () => {
     expect(repo.decide).not.toHaveBeenCalled();
   });
 });
+
+describe('ApprovalsService.submit', () => {
+  const draft = { ...inReview, status: 'DRAFT' };
+
+  it('moves a draft into review', async () => {
+    const { repo, service } = setup(draft);
+    await service.submit(owner, 'd1', 't1');
+    expect(repo.submit).toHaveBeenCalledWith('d1', 't1');
+  });
+
+  it('refuses anyone but the owner', async () => {
+    const { repo, service } = setup(draft);
+    await expect(service.submit(reviewer, 'd1', 't1')).rejects.toThrow('owner');
+    expect(repo.submit).not.toHaveBeenCalled();
+  });
+
+  it('refuses a document that is not a draft', async () => {
+    const { repo, service } = setup(inReview);
+    await expect(service.submit(owner, 'd1', 't1')).rejects.toThrow('not a draft');
+    expect(repo.submit).not.toHaveBeenCalled();
+  });
+
+  it('refuses a document with no file', async () => {
+    const { repo, service } = setup(draft);
+    repo.latestVersion.mockResolvedValue(null);
+    await expect(service.submit(owner, 'd1', 't1')).rejects.toThrow('Upload a file');
+    expect(repo.submit).not.toHaveBeenCalled();
+  });
+
+  it('refuses a template that does not exist', async () => {
+    const { repo, service } = setup(draft);
+    repo.findTemplate.mockResolvedValue(null);
+    await expect(service.submit(owner, 'd1', 't1')).rejects.toThrow('Template');
+    expect(repo.submit).not.toHaveBeenCalled();
+  });
+});
