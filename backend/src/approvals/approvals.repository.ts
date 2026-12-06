@@ -1,6 +1,7 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import type { ApprovalDecision, DocumentStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { AuditService } from '../audit/audit.service.js';
 
 const withSteps = {
   template: { include: { steps: { orderBy: { order: 'asc' } } } },
@@ -8,7 +9,10 @@ const withSteps = {
 
 @Injectable()
 export class ApprovalsRepository {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
 
   findDocument(id: string) {
     return this.prisma.document.findUnique({
@@ -90,6 +94,18 @@ export class ApprovalsRepository {
         if (count === 0) {
           throw new ConflictException('Document is not in review');
         }
+        await this.audit.record(tx, {
+          actorId: input.approverId,
+          action: 'approval.decided',
+          entityType: 'Document',
+          entityId: input.documentId,
+          metadata: {
+            decision: input.decision,
+            stepId: input.stepId,
+            versionId: input.versionId,
+            newStatus: input.newStatus,
+          },
+        });
         return approval;
       });
     } catch (error) {
