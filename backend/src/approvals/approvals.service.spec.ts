@@ -116,7 +116,7 @@ describe('ApprovalsService.submit', () => {
   it('moves a draft into review', async () => {
     const { repo, service } = setup(draft);
     await service.submit(owner, 'd1', 't1');
-    expect(repo.submit).toHaveBeenCalledWith('d1', 't1');
+    expect(repo.submit).toHaveBeenCalledWith('d1', 't1', owner.id);
   });
 
   it('refuses anyone but the owner', async () => {

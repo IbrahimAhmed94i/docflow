@@ -55,12 +55,25 @@ export class ApprovalsRepository {
 
   // Moves a draft into review. The status is part of the WHERE clause, so two
   // simultaneous submissions cannot both succeed.
-  async submit(documentId: string, templateId: string): Promise<void> {
-    const { count } = await this.prisma.document.updateMany({
-      where: { id: documentId, status: 'DRAFT' },
-      data: { status: 'IN_REVIEW', templateId },
+  async submit(
+    documentId: string,
+    templateId: string,
+    actorId: string,
+  ): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.document.updateMany({
+        where: { id: documentId, status: 'DRAFT' },
+        data: { status: 'IN_REVIEW', templateId },
+      });
+      if (count === 0) throw new ConflictException('Document is not a draft');
+      await this.audit.record(tx, {
+        actorId,
+        action: 'document.submitted',
+        entityType: 'Document',
+        entityId: documentId,
+        metadata: { templateId },
+      });
     });
-    if (count === 0) throw new ConflictException('Document is not a draft');
   }
 
   // Saves a decision and the new document status in ONE transaction:
