@@ -43,7 +43,6 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  refreshTokens RefreshToken[]
   documents     Document[]
   versions      DocumentVersion[]
   approvals     Approval[]
@@ -51,18 +50,6 @@ model User {
   webhooks      Webhook[]
 }
 
-model RefreshToken {
-  id        String    @id @default(uuid())
-  tokenHash String    @unique
-  userId    String
-  expiresAt DateTime
-  revokedAt DateTime?
-  createdAt DateTime  @default(now())
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId])
-}
 
 model WorkflowTemplate {
   id        String   @id @default(uuid())
@@ -189,4 +176,26 @@ model WebhookDelivery {
   webhook Webhook @relation(fields: [webhookId], references: [id], onDelete: Cascade)
 
   @@index([webhookId])
+}
+
+model RefreshToken {
+  id              String    @id
+  familyId        String
+  userId          String
+  createdAt       DateTime
+  expiresAt       DateTime
+  familyExpiresAt DateTime
+  usedAt          DateTime?
+  claims          Json?
+
+  @@index([familyId])
+  @@index([userId])
+  @@index([familyExpiresAt])
+}
+
+model RevokedRefreshFamily {
+  familyId        String    @id
+  familyExpiresAt DateTime?
+
+  @@index([familyExpiresAt])
 }
