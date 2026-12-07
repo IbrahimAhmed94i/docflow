@@ -1,3 +1,4 @@
+import { ApiBearerAuth } from '@nestjs/swagger';
 import {
   BadRequestException,
   Body,
@@ -30,6 +31,7 @@ import {
 } from './documents.schemas.js';
 import { ALLOWED_TYPES, MAX_FILE_SIZE } from './upload-rules.js';
 
+@ApiBearerAuth()
 @Controller('documents')
 export class DocumentsController {
   constructor(

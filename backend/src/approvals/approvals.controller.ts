@@ -1,4 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
+import { ApiBearerAuth } from '@nestjs/swagger';
 import { CurrentUser } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
 import type { AuthUser } from '../auth/auth.types.js';
@@ -11,6 +12,7 @@ import {
   type SubmitBody,
 } from './approvals.schemas.js';
 
+@ApiBearerAuth()
 @Controller('documents')
 export class ApprovalsController {
   constructor(private readonly approvals: ApprovalsService) {}
