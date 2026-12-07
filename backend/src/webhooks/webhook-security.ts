@@ -41,8 +41,18 @@ export function verifySignature(
 // True for any address that must never be a webhook target: loopback, private
 // networks, link-local (cloud metadata lives at 169.254.169.254), and similar.
 export function isPrivateAddress(address: string): boolean {
-  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(address);
-  const ip = mapped ? mapped[1] : address;
+  // An IPv4 address can hide inside IPv6, written either with dots (::ffff:127.0.0.1)
+  // or in hex (::ffff:7f00:1). Both forms must be unwrapped and checked as IPv4.
+  const dotted = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(address);
+  const hex = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/i.exec(address);
+  let ip = address;
+  if (dotted) {
+    ip = dotted[1];
+  } else if (hex) {
+    const high = parseInt(hex[1], 16);
+    const low = parseInt(hex[2], 16);
+    ip = `${high >> 8}.${high & 255}.${low >> 8}.${low & 255}`;
+  }
   if (isIP(ip) === 4) {
     const [a, b] = ip.split('.').map(Number);
     return (
