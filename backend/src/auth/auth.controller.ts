@@ -1,4 +1,5 @@
 import { Can } from '@nestjs/authorization';
+import { ApiBearerAuth } from '@nestjs/swagger';
 import {
   Body,
   Controller,
@@ -56,6 +57,7 @@ export class AuthController {
     await this.tokens.revoke(body.refreshToken);
   }
 
+  @ApiBearerAuth()
   @Can.Anyone()
   @Get('me')
   me(@CurrentUser() user: AuthUser) {
