@@ -10,6 +10,7 @@ import { DocumentsModule } from './documents/documents.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { UsersModule } from './users/users.module.js';
 import { WorkflowsModule } from './workflows/workflows.module.js';
+import { WebhooksModule } from './webhooks/webhooks.module.js';
 
 @Module({
   imports: [
@@ -28,6 +29,7 @@ import { WorkflowsModule } from './workflows/workflows.module.js';
     DocumentsModule,
     WorkflowsModule,
     ApprovalsModule,
+    WebhooksModule,
     AuthorizationModule.forRoot(),
   ],
   controllers: [AppController],
