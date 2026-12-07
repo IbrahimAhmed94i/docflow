@@ -43,13 +43,12 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  documents     Document[]
-  versions      DocumentVersion[]
-  approvals     Approval[]
-  auditLogs     AuditLog[]
-  webhooks      Webhook[]
+  documents Document[]
+  versions  DocumentVersion[]
+  approvals Approval[]
+  auditLogs AuditLog[]
+  webhooks  Webhook[]
 }
-
 
 model WorkflowTemplate {
   id        String   @id @default(uuid())
@@ -150,32 +149,40 @@ model AuditLog {
 }
 
 model Webhook {
-  id          String   @id @default(uuid())
-  url         String
-  secret      String
-  events      String[]
-  active      Boolean  @default(true)
-  createdById String
-  createdAt   DateTime @default(now())
+  id                  String    @id @default(uuid())
+  url                 String
+  secret              String
+  events              String[]
+  active              Boolean   @default(true)
+  consecutiveFailures Int       @default(0)
+  disabledAt          DateTime?
+  disabledReason      String?
+  createdById         String
+  createdAt           DateTime  @default(now())
 
   createdBy  User              @relation(fields: [createdById], references: [id])
   deliveries WebhookDelivery[]
 }
 
 model WebhookDelivery {
-  id           String         @id @default(uuid())
-  webhookId    String
-  event        String
-  payload      Json
-  status       DeliveryStatus @default(PENDING)
-  responseCode Int?
-  attempts     Int            @default(0)
-  createdAt    DateTime       @default(now())
-  deliveredAt  DateTime?
+  id            String         @id @default(uuid())
+  webhookId     String
+  event         String
+  payload       Json
+  status        DeliveryStatus @default(PENDING)
+  responseCode  Int?
+  attempts      Int            @default(0)
+  createdAt     DateTime       @default(now())
+  deliveredAt   DateTime?
+  nextAttemptAt DateTime?
+  lastError     String?
+  eventId       String
 
   webhook Webhook @relation(fields: [webhookId], references: [id], onDelete: Cascade)
 
+  @@unique([webhookId, eventId])
   @@index([webhookId])
+  @@index([status, nextAttemptAt])
 }
 
 model RefreshToken {
