@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Param, Post } from '@nestjs/common';
 import { ApiBearerAuth } from '@nestjs/swagger';
+import { CurrentUser } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
 import { WorkflowsPolicy } from './workflows.policy.js';
 import { WorkflowsService } from './workflows.service.js';
@@ -16,8 +17,11 @@ export class WorkflowsController {
 
   @Post()
   @Can(WorkflowsPolicy, 'create')
-  create(@Body({ schema: createTemplateSchema }) body: CreateTemplateBody) {
-    return this.workflows.create(body);
+  create(
+    @CurrentUser('id') actorId: string,
+    @Body({ schema: createTemplateSchema }) body: CreateTemplateBody,
+  ) {
+    return this.workflows.create(actorId, body);
   }
 
   @Get()
