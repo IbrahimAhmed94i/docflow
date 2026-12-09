@@ -6,8 +6,8 @@ import type { CreateTemplateBody } from './workflows.schemas.js';
 export class WorkflowsService {
   constructor(private readonly workflows: WorkflowsRepository) {}
 
-  create(body: CreateTemplateBody) {
-    return this.workflows.create(body);
+  create(actorId: string, body: CreateTemplateBody) {
+    return this.workflows.create(actorId, body);
   }
 
   list() {

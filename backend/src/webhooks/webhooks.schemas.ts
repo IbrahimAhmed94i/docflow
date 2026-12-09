@@ -9,6 +9,7 @@ export const WEBHOOK_EVENTS = [
   'user.role_changed',
   'webhook.created',
   'webhook.deleted',
+  'workflow_template.created',
 ] as const;
 
 export const webhookIdSchema = z.uuid();
