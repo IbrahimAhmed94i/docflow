@@ -1,0 +1,28 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap');
+
+:root {
+  --bg: #0b0c10;
+  --surface: #12141b;
+  --surface-2: #1b1e27;
+  --line: #232733;
+  --text: #f2f3f7;
+  --muted: #8b91a1;
+  --accent: #c6f135;
+  --amber: #ffb547;
+  --red: #ff6b6b;
+  --font-display: 'Space Grotesk', 'IBM Plex Sans Arabic', sans-serif;
+  --font-body: Inter, 'IBM Plex Sans Arabic', system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body, #root { min-height: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  line-height: 1.5;
+}
+:lang(ar) { font-family: 'IBM Plex Sans Arabic', system-ui, sans-serif; }
+button { font: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
