@@ -12,6 +12,40 @@ import type { DecisionBody } from './approvals.schemas.js';
 export class ApprovalsService {
   constructor(private readonly approvals: ApprovalsRepository) {}
 
+  async pending(user: AuthUser) {
+    const documents = await this.approvals.findPendingDocuments();
+    return documents.flatMap((document) => {
+      const [latestVersion] = document.versions;
+      if (!document.template || !latestVersion) return [];
+
+      const decidedStepIds = new Set(
+        latestVersion.approvals.map((approval) => approval.stepId),
+      );
+      const currentStep = document.template.steps.find(
+        (step) => !decidedStepIds.has(step.id),
+      );
+      if (!currentStep || currentStep.requiredRole !== user.role) return [];
+
+      return [
+        {
+          id: document.id,
+          title: document.title,
+          description: document.description,
+          ownerId: document.ownerId,
+          owner: document.owner,
+          createdAt: document.createdAt,
+          updatedAt: document.updatedAt,
+          template: {
+            id: document.template.id,
+            name: document.template.name,
+          },
+          versionNumber: latestVersion.versionNumber,
+          currentStep,
+        },
+      ];
+    });
+  }
+
   async submit(user: AuthUser, documentId: string, templateId: string) {
     const doc = await this.approvals.findDocument(documentId);
     if (!doc) throw new NotFoundException('Document not found');
