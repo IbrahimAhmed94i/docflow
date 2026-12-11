@@ -28,6 +28,7 @@ const inReview = {
 
 function setup(doc: unknown = inReview, decidedSteps: string[] = []) {
   const repo = {
+    findPendingDocuments: vi.fn().mockResolvedValue([]),
     findDocument: vi.fn().mockResolvedValue(doc),
     findTemplate: vi.fn().mockResolvedValue({ id: 't1' }),
     latestVersion: vi.fn().mockResolvedValue({ id: 'v1' }),
@@ -63,7 +64,10 @@ describe('ApprovalsService.decide: the happy path', () => {
       comment: 'Wrong amount',
     });
     expect(repo.decide).toHaveBeenCalledWith(
-      expect.objectContaining({ newStatus: 'REJECTED', comment: 'Wrong amount' }),
+      expect.objectContaining({
+        newStatus: 'REJECTED',
+        comment: 'Wrong amount',
+      }),
     );
   });
 });
@@ -119,6 +123,78 @@ describe('ApprovalsService.submit', () => {
     expect(repo.submit).toHaveBeenCalledWith('d1', 't1', owner.id);
   });
 
+  describe('ApprovalsService.pending', () => {
+    it('returns documents whose first undecided step matches the user role', async () => {
+      const pendingDocument = {
+        id: 'd2',
+        title: 'Pending contract',
+        description: null,
+        ownerId: owner.id,
+        owner: { id: owner.id, name: owner.name },
+        createdAt: new Date('2026-01-01T00:00:00.000Z'),
+        updatedAt: new Date('2026-01-02T00:00:00.000Z'),
+        template: { id: 't1', name: 'Two step', steps },
+        versions: [
+          {
+            versionNumber: 2,
+            approvals: [{ stepId: 's1' }],
+          },
+        ],
+      };
+      const { repo, service } = setup();
+      repo.findPendingDocuments.mockResolvedValue([
+        pendingDocument,
+        {
+          ...pendingDocument,
+          id: 'd3',
+          versions: [
+            {
+              versionNumber: 1,
+              approvals: [{ stepId: 's1' }, { stepId: 's2' }],
+            },
+          ],
+        },
+      ]);
+
+      const result = await service.pending(manager);
+
+      expect(result).toHaveLength(1);
+      expect(result[0]).toMatchObject({
+        id: 'd2',
+        versionNumber: 2,
+        currentStep: { id: 's2', requiredRole: 'MANAGER' },
+      });
+    });
+
+    it('uses the latest version and excludes documents without a matching pending step', async () => {
+      const pendingDocument = {
+        id: 'd2',
+        title: 'Pending contract',
+        description: null,
+        ownerId: owner.id,
+        owner: { id: owner.id, name: owner.name },
+        createdAt: new Date('2026-01-01T00:00:00.000Z'),
+        updatedAt: new Date('2026-01-02T00:00:00.000Z'),
+        template: { id: 't1', name: 'Two step', steps },
+        versions: [
+          {
+            versionNumber: 2,
+            approvals: [{ stepId: 's1' }],
+          },
+          {
+            versionNumber: 1,
+            approvals: [],
+          },
+        ],
+      };
+      const { repo, service } = setup();
+      repo.findPendingDocuments.mockResolvedValue([pendingDocument]);
+
+      await expect(service.pending(reviewer)).resolves.toEqual([]);
+      await expect(service.pending(manager)).resolves.toHaveLength(1);
+    });
+  });
+
   it('refuses anyone but the owner', async () => {
     const { repo, service } = setup(draft);
     await expect(service.submit(reviewer, 'd1', 't1')).rejects.toThrow('owner');
@@ -127,14 +203,18 @@ describe('ApprovalsService.submit', () => {
 
   it('refuses a document that is not a draft', async () => {
     const { repo, service } = setup(inReview);
-    await expect(service.submit(owner, 'd1', 't1')).rejects.toThrow('not a draft');
+    await expect(service.submit(owner, 'd1', 't1')).rejects.toThrow(
+      'not a draft',
+    );
     expect(repo.submit).not.toHaveBeenCalled();
   });
 
   it('refuses a document with no file', async () => {
     const { repo, service } = setup(draft);
     repo.latestVersion.mockResolvedValue(null);
-    await expect(service.submit(owner, 'd1', 't1')).rejects.toThrow('Upload a file');
+    await expect(service.submit(owner, 'd1', 't1')).rejects.toThrow(
+      'Upload a file',
+    );
     expect(repo.submit).not.toHaveBeenCalled();
   });
 

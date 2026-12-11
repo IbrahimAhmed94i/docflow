@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
-import { ApiBearerAuth } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
 import { CurrentUser } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
 import type { AuthUser } from '../auth/auth.types.js';
@@ -46,5 +46,23 @@ export class ApprovalsController {
     @Param('id', { schema: documentIdSchema }) id: string,
   ) {
     return this.approvals.history(user, id);
+  }
+}
+
+@ApiBearerAuth()
+@Controller('approvals')
+export class PendingApprovalsController {
+  constructor(private readonly approvals: ApprovalsService) {}
+
+  @Get('pending')
+  @Can.Anyone()
+  @ApiOperation({
+    summary: 'List documents awaiting the current user role',
+    description:
+      'Returns in-review documents whose next undecided step requires the current user role.',
+  })
+  @ApiOkResponse({ description: 'Documents pending the current user role' })
+  pending(@CurrentUser() user: AuthUser) {
+    return this.approvals.pending(user);
   }
 }

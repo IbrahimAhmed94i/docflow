@@ -21,6 +21,45 @@ export class ApprovalsRepository {
     });
   }
 
+  findPendingDocuments() {
+    return this.prisma.document.findMany({
+      where: { status: 'IN_REVIEW' },
+      orderBy: { updatedAt: 'desc' },
+      select: {
+        id: true,
+        title: true,
+        description: true,
+        ownerId: true,
+        createdAt: true,
+        updatedAt: true,
+        owner: { select: { id: true, name: true } },
+        template: {
+          select: {
+            id: true,
+            name: true,
+            steps: {
+              orderBy: { order: 'asc' },
+              select: {
+                id: true,
+                order: true,
+                name: true,
+                requiredRole: true,
+              },
+            },
+          },
+        },
+        versions: {
+          orderBy: { versionNumber: 'desc' },
+          take: 1,
+          select: {
+            versionNumber: true,
+            approvals: { select: { stepId: true } },
+          },
+        },
+      },
+    });
+  }
+
   findTemplate(id: string) {
     return this.prisma.workflowTemplate.findUnique({ where: { id } });
   }
